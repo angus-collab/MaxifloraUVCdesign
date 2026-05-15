@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Maxiflora — UVC Operation Sequence</title>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+body { background:#05060f; color:#ccc; font-family:'Courier New',monospace; display:flex; flex-direction:column; height:100vh; overflow:hidden; }
+#header { background:#0a0b18; border-bottom:2px solid #EEBC43; padding:10px 20px; display:flex; justify-content:space-between; align-items:center; flex-shrink:0; }
+#header .title { color:#fff; font-size:15px; font-weight:700; }
+#header .brand { color:#EEBC43; font-size:10px; letter-spacing:.2em; text-transform:uppercase; margin-bottom:2px; }
+#header .day-badge { background:#1a2a1a; border:1px solid #2a4a2a; border-radius:4px; padding:4px 10px; color:#4aaa4a; font-size:11px; font-weight:700; }
+#nav-bar { background:#080910; border-bottom:1px solid #1a1a2a; padding:6px 20px; display:flex; gap:6px; flex-wrap:wrap; flex-shrink:0; align-items:center; }
+.nb-btn { padding:5px 12px; background:transparent; color:#666; border:1px solid #2a2a3a; border-radius:3px; cursor:pointer; font-size:11px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; font-family:'Courier New',monospace; }
+.nb-btn.active { background:#EEBC43; color:#111; border-color:#EEBC43; }
+#viewport { flex:1; position:relative; }
+#three-canvas { width:100%; height:100%; display:block; }
+#seq-card { position:absolute; bottom:80px; left:20px; max-width:420px; pointer-events:none; }
+#seq-card-inner { background:rgba(0,0,0,.75); border:1px solid rgba(238,188,67,.3); border-left:3px solid #EEBC43; border-radius:4px; padding:10px 16px; }
+#seq-title { color:#EEBC43; font-size:12px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; margin-bottom:4px; }
+#seq-sub { color:#bbb; font-size:11px; line-height:1.5; }
+#step-dots { position:absolute; top:16px; right:16px; display:flex; flex-direction:column; gap:5px; pointer-events:none; }
+.dot-row { display:flex; align-items:center; gap:7px; }
+.dot-circle { width:7px; height:7px; border-radius:50%; background:#333; transition:all .3s; flex-shrink:0; }
+.dot-circle.done { background:#446644; }
+.dot-circle.active { background:#EEBC43; box-shadow:0 0 6px #EEBC43; }
+.dot-label { color:#333; font-size:8px; font-weight:700; letter-spacing:.05em; transition:color .3s; }
+.dot-label.done { color:#557755; }
+.dot-label.active { color:#EEBC43; }
+#controls { background:#0a0f0a; border-top:1px solid #1a2a1a; padding:10px 20px; flex-shrink:0; }
+#timeline { margin-bottom:10px; cursor:pointer; position:relative; }
+#tl-track { background:#1a1a1a; border-radius:100px; height:4px; position:relative; }
+#tl-fill { background:#EEBC43; height:100%; border-radius:100px; width:0%; transition:width .1s; }
+#tl-labels { display:flex; position:relative; height:14px; margin-top:3px; }
+#btn-row { display:flex; gap:8px; align-items:center; }
+.ctrl-btn { padding:7px 18px; border-radius:4px; cursor:pointer; font-size:12px; font-weight:700; letter-spacing:.05em; font-family:'Courier New',monospace; border:1px solid; }
+.ctrl-play { background:#1a3a1a; color:#44cc44; border-color:#2a5a2a; }
+.ctrl-pause { background:#3a3a1a; color:#EEBC43; border-color:#5a5a2a; }
+.ctrl-restart { background:transparent; color:#666; border-color:#2a2a2a; }
+.speed-grp { display:flex; gap:4px; margin-left:8px; align-items:center; }
+.speed-label { color:#444; font-size:11px; }
+.speed-btn { padding:5px 9px; border-radius:3px; cursor:pointer; font-size:11px; font-weight:700; font-family:'Courier New',monospace; border:1px solid; background:transparent; color:#555; border-color:#2a2a2a; }
+.speed-btn.active { background:#EEBC43; color:#111; border-color:#EEBC43; }
+#time-display { margin-left:auto; color:#444; font-size:11px; }
+a.back-link { color:#555; font-size:11px; text-decoration:none; margin-left:8px; }
+a.back-link:hover { color:#888; }
+</style>
+</head>
+<body>
+<div id="header">
+  <div><div class="brand">Maxiflora Pty Ltd — Officer VIC</div><div class="title">UVC Autonomous Frame — Operation Sequence</div></div>
+  <div class="day-badge">◉ DAYTIME</div>
+</div>
+<div id="nav-bar">
+  <span style="color:#444;font-size:11px;">VIEW:</span>
+  <button class="nb-btn active" onclick="jumpTo(0)">WIDE</button>
+  <button class="nb-btn" onclick="jumpTo(4)">DOLLY</button>
+  <button class="nb-btn" onclick="jumpTo(8)">LIFTOFF</button>
+  <button class="nb-btn" onclick="jumpTo(13)">OUTBOUND</button>
+  <button class="nb-btn" onclick="jumpTo(27)">RETURN</button>
+  <button class="nb-btn" onclick="jumpTo(41)">DOCK</button>
+  <button class="nb-btn" onclick="jumpTo(46)">OVERVIEW</button>
+  <a class="back-link" href="index.html">← Back to main site</a>
+</div>
+<div id="viewport">
+  <canvas id="three-canvas"></canvas>
+  <div id="seq-card"><div id="seq-card-inner"><div id="seq-title">Loading...</div><div id="seq-sub"></div></div></div>
+  <div id="step-dots"></div>
+</div>
+<div id="controls">
+  <div id="timeline" onclick="scrubTimeline(event)">
+    <div id="tl-track"><div id="tl-fill"></div></div>
+    <div id="tl-labels"></div>
+  </div>
+  <div id="btn-row">
+    <button class="ctrl-btn ctrl-play" id="play-btn" onclick="togglePlay()">▶ PLAY</button>
+    <button class="ctrl-btn ctrl-restart" onclick="restartAnim()">⟳ RESTART</button>
+    <div class="speed-grp">
+      <span class="speed-label">SPEED</span>
+      <button class="speed-btn" onclick="setSpeed(.5,.5)">0.5×</button>
+      <button class="speed-btn active" id="sp1" onclick="setSpeed(1,1)">1×</button>
+      <button class="speed-btn" onclick="setSpeed(2,2)">2×</button>
+      <button class="speed-btn" onclick="setSpeed(4,4)">4×</button>
+    </div>
+    <span id="time-display">0s / 51s</span>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const SEQ=[
+  {id:"WIDE",label:"Maxiflora — Officer VIC",sub:"UVC Autonomous Frame System in Operation",dur:4},
+  {id:"DOLLY",label:"Step 1: Scan row QR code",sub:"Dolly reads crop profile → auto-sets speed & dose",dur:4},
+  {id:"LIFTOFF",label:"Step 2: Hang frame on pipe",sub:"Frame lifts off dolly cradle → rollers engage pipe at 2300mm AFF",dur:5},
+  {id:"ENGAGE",label:"Step 3: Connect & arm",sub:"Power cable connected · lamps warm up · beacon active",dur:3},
+  {id:"OUTBOUND",label:"Step 4: Outbound pass",sub:"Frame self-drives the row — lamps treating both plant sides",dur:14},
+  {id:"FAREND",label:"Step 5: Far end reached",sub:"Limit switch triggers · motor stops · brief dwell",dur:3},
+  {id:"RETURN",label:"Step 6: Return pass",sub:"Motor reverses · double-pass dose delivered",dur:14},
+  {id:"DOCK",label:"Step 7: Frame docks home",sub:"Lamps off · dose logged · WiFi notification sent",dur:5},
+  {id:"OVERVIEW",label:"Treatment complete",sub:"No chemicals. No residue. No re-entry interval.",dur:5},
+];
+const TOTAL=SEQ.reduce((s,q)=>s+q.dur,0);
+
+// Build step dots
+const dotsEl=document.getElementById('step-dots');
+SEQ.forEach((s,i)=>{
+  const d=document.createElement('div'); d.className='dot-row';
+  d.innerHTML=`<div class="dot-circle" id="dc${i}"></div><span class="dot-label" id="dl${i}">${s.id}</span>`;
+  dotsEl.appendChild(d);
+});
+
+// Build timeline labels
+const tlLabels=document.getElementById('tl-labels');
+let acc=0;
+SEQ.forEach((s,i)=>{
+  const span=document.createElement('span');
+  span.style.cssText=`position:absolute;left:${(acc/TOTAL)*100}%;font-size:8px;color:#333;font-weight:700;letter-spacing:.04em;transform:translateX(-50%);`;
+  span.textContent=s.id; acc+=s.dur; tlLabels.appendChild(span);
+  const tick=document.createElement('div');
+  tick.style.cssText=`position:absolute;left:${(acc/TOTAL)*100}%;top:-9px;width:1px;height:14px;background:#2a2a2a;pointer-events:none;`;
+  document.getElementById('tl-track').appendChild(tick);
+});
+
+let playing=false, speed=1, t=0, lastT=null, rafId=null;
+
+const lerp=(a,b,t2)=>a+(b-a)*t2;
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const eio=(t2)=>t2<.5?2*t2*t2:-1+(4-2*t2)*t2;
+const eo=(t2)=>1-(1-t2)*(1-t2);
+
+// ── THREE.JS SCENE ──────────────────────────────────────────────────
+const canvas=document.getElementById('three-canvas');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true});
+renderer.shadowMap.enabled=true; renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.3;
+const camera=new THREE.PerspectiveCamera(42,1,.1,250);
+camera.position.set(42,22,-18);
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x87ceeb); scene.fog=new THREE.Fog(0xc8e8f0,55,110);
+scene.add(new THREE.AmbientLight(0xd0e8ff,1.2));
+const hemi=new THREE.HemisphereLight(0x87ceeb,0x4a5e30,.9); scene.add(hemi);
+const sun=new THREE.DirectionalLight(0xfff8e8,2.2); sun.position.set(20,40,15); sun.castShadow=true; sun.shadow.mapSize.set(1024,1024); sun.shadow.camera.near=1;sun.shadow.camera.far=100;sun.shadow.camera.left=sun.shadow.camera.bottom=-35;sun.shadow.camera.right=sun.shadow.camera.top=35; scene.add(sun);
+scene.add(new THREE.DirectionalLight(0xd0e8ff,.5)).position.set(-15,20,-10);
+const uvL1=new THREE.PointLight(0x8888ff,.0,14); uvL1.position.set(-1,12,0); scene.add(uvL1);
+const uvL2=new THREE.PointLight(0x8888ff,.0,14); uvL2.position.set(1,12,0); scene.add(uvL2);
+
+const mAl=new THREE.MeshStandardMaterial({color:0xc8cccc,metalness:.88,roughness:.18});
+const mD=new THREE.MeshStandardMaterial({color:0x4a4e5a,metalness:.85,roughness:.3});
+const mSt=new THREE.MeshStandardMaterial({color:0x8a8c90,metalness:.92,roughness:.28});
+const mPol=new THREE.MeshStandardMaterial({color:0xe8eaee,metalness:.98,roughness:.04});
+const mBx=new THREE.MeshStandardMaterial({color:0x1a2a1a,metalness:.2,roughness:.75});
+const mUVv=new THREE.MeshStandardMaterial({color:0x9999ff,emissive:0x3333bb,emissiveIntensity:1.5,roughness:.4});
+const mUVh=new THREE.MeshStandardMaterial({color:0x7777ff,emissive:0x2222cc,emissiveIntensity:2,roughness:.3});
+const mGold=new THREE.MeshStandardMaterial({color:0xeebc43,metalness:.65,roughness:.35});
+const mFloor2=new THREE.MeshStandardMaterial({color:0x2a2c28,roughness:.95});
+const mSoil2=new THREE.MeshStandardMaterial({color:0x3a2a14,roughness:1});
+const mTab2=new THREE.MeshStandardMaterial({color:0x444a38,metalness:.3,roughness:.8});
+const mPl1b=new THREE.MeshStandardMaterial({color:0x1a3d0e,roughness:.88});
+const mPl2b=new THREE.MeshStandardMaterial({color:0x225518,roughness:.88});
+const mFl2=[new THREE.MeshStandardMaterial({color:0xff7070,roughness:.7,emissive:0x330000,emissiveIntensity:.4}),new THREE.MeshStandardMaterial({color:0xffdd44,roughness:.7}),new THREE.MeshStandardMaterial({color:0xffffff,roughness:.6}),new THREE.MeshStandardMaterial({color:0xcc88ff,roughness:.7})];
+const mDol2=new THREE.MeshStandardMaterial({color:0x3a3e4a,metalness:.82,roughness:.28});
+const mBx2=new THREE.MeshStandardMaterial({color:0x151f15,metalness:.25,roughness:.72});
+const mSc=new THREE.MeshStandardMaterial({color:0xeebc43,emissive:0x886622,emissiveIntensity:2.5});
+const mRed=new THREE.MeshStandardMaterial({color:0xcc1111,emissive:0x880000,emissiveIntensity:1.5});
+const mWh=new THREE.MeshStandardMaterial({color:0x1a1a1a,roughness:.9});
+const mReel2=new THREE.MeshStandardMaterial({color:0x555560,metalness:.88,roughness:.22});
+const mCab2=new THREE.MeshLambertMaterial({color:0xcc8800});
+
+const a2=(g,m,x,y,z,rx=0,ry=0,rz=0)=>{const me=new THREE.Mesh(g,m);me.position.set(x,y,z);me.rotation.set(rx,ry,rz);me.castShadow=me.receiveShadow=true;scene.add(me);return me;};
+
+// Environment
+const f2=a2(new THREE.PlaneGeometry(90,90),mFloor2,0,0,0,-Math.PI/2);f2.receiveShadow=true;
+a2(new THREE.BoxGeometry(8,.04,60),new THREE.MeshStandardMaterial({color:0x888a82,roughness:.92}),0,.02,2);
+const gh2=new THREE.GridHelper(80,40,0x222228,0x222228);gh2.position.y=.03;scene.add(gh2);
+// Beds
+a2(new THREE.BoxGeometry(14,8.2,60),mSoil2,-15,4.1,2);a2(new THREE.BoxGeometry(14,8.2,60),mSoil2,15,4.1,2);
+a2(new THREE.BoxGeometry(13,.22,60),mTab2,-15,8.12,2);a2(new THREE.BoxGeometry(13,.22,60),mTab2,15,8.12,2);
+// Walls
+const mW=new THREE.MeshStandardMaterial({color:0xc8d0c0,roughness:.8});
+a2(new THREE.BoxGeometry(.18,20,62),mW,-33,10,2);a2(new THREE.BoxGeometry(.18,20,62),mW,33,10,2);
+for(let z2=-24;z2<=24;z2+=8)a2(new THREE.BoxGeometry(66,.3,.3),mSt,0,28.5,z2);
+a2(new THREE.BoxGeometry(.3,.3,64),mSt,0,29,2);
+for(let z2 of[-24,-8,8,24])for(let x2 of[-33,33])a2(new THREE.CylinderGeometry(.4,.4,28,8),mD,x2,14,z2);
+// Plants
+const rr2=(()=>{let s=99;return()=>{s=(s*1664525+1013904223)&0xffffffff;return(s>>>0)/4294967296;};})();
+for(let sd of[-1,1])for(let z2=-26;z2<=26;z2+=2){
+  const bx=sd*15+(rr2()-.5)*3.5,sz=.85+rr2()*.6;
+  a2(new THREE.SphereGeometry(sz,7,5),rr2()>.5?mPl1b:mPl2b,bx,8.2+sz*.7,z2);
+  if(rr2()>.4)a2(new THREE.SphereGeometry(.3+rr2()*.3,8,6),mFl2[Math.floor(rr2()*4)],bx+(rr2()-.5)*.8,8.6+sz*1.5+rr2()*.7,z2+(rr2()-.5)*.4);
+}
+// Pipe
+a2(new THREE.CylinderGeometry(.26,.26,62,16),mSt,0,23,2,Math.PI/2);
+for(let z2 of[-20,-8,4,16])a2(new THREE.CylinderGeometry(.32,.32,.5,14),mSt,0,23,z2,Math.PI/2);
+
+// ── FRAME GROUP (animated) ──────────────────────────────────────────
+const fg=new THREE.Group(); scene.add(fg);
+const ag=(g,m,x,y,z,rx=0,ry=0,rz=0)=>{const me=new THREE.Mesh(g,m);me.position.set(x,y,z);me.rotation.set(rx,ry,rz);me.castShadow=me.receiveShadow=true;fg.add(me);return me;};
+ag(new THREE.BoxGeometry(2,1.4,.9),mD,0,.5,0);
+for(let s of[-.72,.72])ag(new THREE.CylinderGeometry(.28,.28,.45,12),mGold,s,.7,0,0,0,Math.PI/2);
+ag(new THREE.BoxGeometry(1.3,.9,.9),mBx,0,1.25,0);
+ag(new THREE.BoxGeometry(.42,14,.42),mAl,0,-7,0);
+for(let s of[-4.3,4.3]){
+  ag(new THREE.BoxGeometry(8,.42,.42),mAl,s,-2,0);
+  ag(new THREE.BoxGeometry(8,.1,1.6),mPol,s,-1.4,0,s<0?-.12:.12);
+  ag(new THREE.CylinderGeometry(.15,.15,7.8,12),mUVh,s,-2.55,0,0,0,Math.PI/2);
+}
+for(let ly of[-13.2,-11.2,-9.2,-7.2]){
+  for(let sx of[-.54,.54]){
+    ag(new THREE.CylinderGeometry(.12,.12,11.5,10),mUVv,sx,ly,0);
+  }
+}
+ag(new THREE.BoxGeometry(.06,14,1.5),mPol,-.92,-7,0,0,0,.14);
+ag(new THREE.BoxGeometry(.06,14,1.5),mPol,.92,-7,0,0,0,-.14);
+ag(new THREE.BoxGeometry(2.8,2.2,1),mBx,.65,-5.5,0);
+ag(new THREE.SphereGeometry(.1,6,4),new THREE.MeshStandardMaterial({color:0x00ff44,emissive:0x00ff44,emissiveIntensity:5}),.9,-4.5,-.5);
+fg.position.set(0,18,-14);
+
+// ── DOLLY ──────────────────────────────────────────────────────────
+const DZ=-14;
+a2(new THREE.BoxGeometry(7.2,.6,6),mDol2,0,.3,DZ);
+a2(new THREE.BoxGeometry(.5,5,6),mDol2,-3.35,2.8,DZ);a2(new THREE.BoxGeometry(.5,5,6),mDol2,3.35,2.8,DZ);
+a2(new THREE.BoxGeometry(7.2,.45,6),mDol2,0,5.5,DZ);
+a2(new THREE.BoxGeometry(5.8,3.8,1.4),mBx2,0,3.5,DZ);
+a2(new THREE.BoxGeometry(2.4,1.6,.08),mSc,-.6,3.7,DZ-1.16);
+a2(new THREE.CylinderGeometry(.32,.28,.28,12),mRed,2,2.6,DZ-1.18);
+a2(new THREE.CylinderGeometry(1.6,1.6,.25,18),mReel2,-3.8,3.8,DZ-.5,Math.PI/2);
+a2(new THREE.CylinderGeometry(1.6,1.6,.25,18),mReel2,-3.8,3.8,DZ+.5,Math.PI/2);
+a2(new THREE.CylinderGeometry(.7,.7,1.05,14),mD,-3.8,3.8,DZ,Math.PI/2);
+for(let[cx2,cz2]of[[-3.2,-2.6],[-3.2,2.6],[3.2,-2.6],[3.2,2.6]]){
+  a2(new THREE.CylinderGeometry(.65,.65,.55,12),mWh,cx2,.65,DZ+cz2,0,0,Math.PI/2);
+  a2(new THREE.BoxGeometry(.3,1.2,.7),mDol2,cx2,1.45,DZ+cz2);
+}
+a2(new THREE.CylinderGeometry(.12,.12,1.8,6),mBx2,2.5,7.1,DZ-.5);
+// Row marker
+a2(new THREE.CylinderGeometry(.12,.12,12,8),mD,5.5,6,DZ-3.5);
+a2(new THREE.BoxGeometry(1.4,1.4,.12),new THREE.MeshStandardMaterial({color:0xffffff,roughness:.8}),5.5,10,DZ-3.5);
+const mQR2=new THREE.MeshStandardMaterial({color:0x111111});
+for(let[qx,qy]of[[-.3,.3],[.3,.3],[-.3,-.3],[0,0],[.3,0],[0,-.3]])
+  a2(new THREE.BoxGeometry(.22,.22,.08),mQR2,5.5+qx,10+qy,DZ-3.56);
+const dLight2=new THREE.PointLight(0xfff5dd,1.8,16);dLight2.position.set(0,6.5,DZ);scene.add(dLight2);
+
+// Cable (static from dolly to pipe)
+const cp2=[new THREE.Vector3(-3.8,4.8,DZ),new THREE.Vector3(-2.5,10,DZ+2),new THREE.Vector3(-0.5,23.1,DZ+5)];
+scene.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(cp2),14,.09,5),mCab2));
+
+// Camera state
+const camPos=new THREE.Vector3(42,22,-18);
+const camLook=new THREE.Vector3(0,12,-4);
+const ROW_START=DZ+2, ROW_END=22;
+
+function getSeqAt(tt){
+  let acc2=0;
+  for(let i=0;i<SEQ.length;i++){
+    if(tt<=acc2+SEQ[i].dur)return{si:i,p:clamp((tt-acc2)/SEQ[i].dur,0,1),seq:SEQ[i]};
+    acc2+=SEQ[i].dur;
+  }
+  return{si:SEQ.length-1,p:1,seq:SEQ[SEQ.length-1]};
+}
+
+function updateScene(t2,rt){
+  const {si,p,seq}=getSeqAt(t2);
+  // Frame position
+  if(seq.id==='WIDE'||seq.id==='DOLLY'){fg.position.set(0,18,DZ);}
+  else if(seq.id==='LIFTOFF'){fg.position.set(0,lerp(18,23,eio(clamp(p*1.3,0,1))),DZ);}
+  else if(seq.id==='ENGAGE'){fg.position.set(0,23,lerp(DZ,ROW_START,eo(p)));}
+  else if(seq.id==='OUTBOUND'){fg.position.set(0,23,lerp(ROW_START,ROW_END,eio(p)));}
+  else if(seq.id==='FAREND'){fg.position.set(0,23,ROW_END);}
+  else if(seq.id==='RETURN'){fg.position.set(0,23,lerp(ROW_END,ROW_START,eio(p)));}
+  else if(seq.id==='DOCK'){fg.position.set(0,lerp(23,18,eio(clamp((p-.3)/.7,0,1))),lerp(ROW_START,DZ,eo(clamp(p*1.5,0,1))));}
+  else{fg.position.set(0,18,DZ);}
+  // UV lights follow frame
+  const active=['OUTBOUND','FAREND','RETURN'].includes(seq.id);
+  const pi2=.8+.2*Math.sin(rt*.004);
+  uvL1.position.set(-1,fg.position.y-11,fg.position.z);uvL2.position.set(1,fg.position.y-11,fg.position.z);
+  uvL1.intensity=active?0.9*pi2:0;uvL2.intensity=active?0.9*pi2:0;
+  // Camera target
+  const fz=fg.position.z;
+  let tp,tl;
+  if(seq.id==='WIDE'){tp=new THREE.Vector3(42,22,-18);tl=new THREE.Vector3(0,12,-4);}
+  else if(seq.id==='DOLLY'){tp=new THREE.Vector3(14,10,-17);tl=new THREE.Vector3(0,6,-14);}
+  else if(seq.id==='LIFTOFF'){tp=new THREE.Vector3(20,18+p*3,-17);tl=new THREE.Vector3(0,18+p*3,DZ);}
+  else if(seq.id==='ENGAGE'){tp=new THREE.Vector3(22,20,-12);tl=new THREE.Vector3(0,16,-6);}
+  else if(seq.id==='OUTBOUND'){tp=new THREE.Vector3(26,20,fz-2);tl=new THREE.Vector3(0,14,fz);}
+  else if(seq.id==='FAREND'){tp=new THREE.Vector3(24,19,ROW_END+8);tl=new THREE.Vector3(0,15,ROW_END);}
+  else if(seq.id==='RETURN'){tp=new THREE.Vector3(-26,20,fz-2);tl=new THREE.Vector3(0,14,fz);}
+  else if(seq.id==='DOCK'){tp=new THREE.Vector3(15,14,-15);tl=new THREE.Vector3(0,10,-13);}
+  else{tp=new THREE.Vector3(52,28,-12);tl=new THREE.Vector3(0,12,-4);}
+  camPos.lerp(tp,.04);camLook.lerp(tl,.04);
+  camera.position.copy(camPos);camera.lookAt(camLook);
+  // UI updates
+  document.getElementById('seq-title').textContent=seq.label;
+  document.getElementById('seq-sub').textContent=seq.sub;
+  document.getElementById('tl-fill').style.width=(t2/TOTAL*100)+'%';
+  document.getElementById('time-display').textContent=Math.floor(t2)+'s / '+TOTAL+'s';
+  SEQ.forEach((_,i)=>{
+    const dc=document.getElementById('dc'+i),dl=document.getElementById('dl'+i);
+    dc.className='dot-circle'+(i<si?' done':i===si?' active':'');
+    dl.className='dot-label'+(i<si?' done':i===si?' active':'');
+  });
+}
+
+const resize2=()=>{
+  const W2=canvas.clientWidth,H2=canvas.clientHeight;
+  renderer.setSize(W2,H2,false);camera.aspect=W2/H2;camera.updateProjectionMatrix();
+};
+window.addEventListener('resize',resize2);resize2();
+
+function animate2(rt){
+  rafId=requestAnimationFrame(animate2);
+  if(lastT===null)lastT=rt;
+  const dt=(rt-lastT)*.001;lastT=rt;
+  if(playing){t=Math.min(t+dt*speed,TOTAL);if(t>=TOTAL){t=0;}}
+  updateScene(t,rt);
+  renderer.render(scene,camera);
+}
+requestAnimationFrame(animate2);
+
+// Controls
+function togglePlay(){playing=!playing;document.getElementById('play-btn').textContent=playing?'⏸ PAUSE':'▶ PLAY';document.getElementById('play-btn').className='ctrl-btn '+(playing?'ctrl-pause':'ctrl-play');}
+function restartAnim(){t=0;lastT=null;playing=true;document.getElementById('play-btn').textContent='⏸ PAUSE';document.getElementById('play-btn').className='ctrl-btn ctrl-pause';}
+function setSpeed(s,disp){speed=s;document.querySelectorAll('.speed-btn').forEach(b=>{b.className='speed-btn'+(b.textContent===disp+'×'?' active':'');});}
+function scrubTimeline(e){const r=e.currentTarget.getBoundingClientRect();t=clamp((e.clientX-r.left)/r.width,0,1)*TOTAL;lastT=null;}
+function jumpTo(sec){t=sec;lastT=null;}
+window.togglePlay=togglePlay;window.restartAnim=restartAnim;window.setSpeed=setSpeed;window.scrubTimeline=scrubTimeline;window.jumpTo=jumpTo;
+</script>
+</body>
+</html>
